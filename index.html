@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>澳門巴士智能助手 - 數據預載版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at top left, #f8fafc, #e2e8f0);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .glass-container {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 3rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+        }
+
+        .custom-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1.25rem center;
+            background-size: 1.25rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.4);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 25px -5px rgba(37, 99, 235, 0.5);
+        }
+
+        .route-card {
+            background: white;
+            border-radius: 2rem;
+            border: 1px solid #f1f5f9;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .route-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 6px;
+            background: #2563eb;
+        }
+
+        .loading-dots div { animation: bounce 0.6s infinite alternate; }
+        .loading-dots div:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots div:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce { to { opacity: 0.3; transform: translateY(-4px); } }
+
+        textarea.editor-area {
+            font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="w-full max-w-lg glass-container overflow-hidden">
+        <div class="h-3 bg-gradient-to-r from-blue-500 to-indigo-600"></div>
+        
+        <div class="p-8 md:p-12">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-10">
+                <div class="flex items-center gap-4">
+                    <div class="p-3 bg-blue-600 rounded-2xl shadow-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-800 tracking-tight">澳門巴士助手</h1>
+                        <p id="status-text" class="text-xs font-medium text-emerald-500 uppercase tracking-widest">已載入內置數據庫</p>
+                    </div>
+                </div>
+                
+                <button id="db-editor-trigger" class="relative group p-3 hover:bg-white rounded-2xl transition-all duration-300">
+                    <div class="absolute top-2 right-2 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full animate-pulse z-10"></div>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-slate-400 group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 輸入區 -->
+            <div class="space-y-6">
+                <div class="input-group">
+                    <label class="block text-[10px] font-bold text-slate-400 mb-2 ml-4 uppercase tracking-tighter">Fixed Departure 起點站</label>
+                    <div class="relative">
+                        <span class="absolute left-5 top-1/2 -translate-y-1/2 text-emerald-500 z-10 font-bold text-sm">起</span>
+                        <select id="start-point" disabled class="w-full pl-14 pr-12 py-5 bg-slate-100/50 border-none rounded-3xl outline-none text-slate-500 font-bold appearance-none">
+                            <option value="筷子基總站" selected>筷子基總站</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-center -my-2 opacity-30">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                    </svg>
+                </div>
+
+                <div class="input-group">
+                    <label class="block text-[10px] font-bold text-slate-400 mb-2 ml-4 uppercase tracking-tighter">Destination 選擇終點站</label>
+                    <div class="relative">
+                        <span class="absolute left-5 top-1/2 -translate-y-1/2 text-rose-500 z-10 font-bold text-sm">終</span>
+                        <select id="end-point" class="custom-select w-full pl-14 pr-12 py-5 bg-slate-100/50 border-none rounded-3xl outline-none text-slate-700 font-bold focus:bg-white transition-all cursor-pointer">
+                            <!-- 站點將由 JS 動態生成 -->
+                        </select>
+                    </div>
+                </div>
+
+                <button id="submit-btn" class="w-full btn-primary text-white font-black text-lg py-5 rounded-3xl flex items-center justify-center gap-3 mt-4 active:scale-95 transition-transform">
+                    <span id="btn-text">立即規劃路線</span>
+                    <div id="loading-ui" class="hidden flex gap-1 loading-dots">
+                        <div class="w-2 h-2 bg-white rounded-full"></div>
+                        <div class="w-2 h-2 bg-white rounded-full"></div>
+                        <div class="w-2 h-2 bg-white rounded-full"></div>
+                    </div>
+                </button>
+            </div>
+            
+            <p class="text-center text-[10px] text-slate-400 mt-8 font-medium italic">Fai Chi Kei Terminal Origin</p>
+        </div>
+    </div>
+
+    <!-- 數據庫編輯器 Modal -->
+    <div id="editor-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white w-full max-w-2xl rounded-[2rem] shadow-2xl flex flex-col h-[85vh] overflow-hidden">
+            <div class="px-8 py-5 bg-slate-50 flex justify-between items-center border-b border-slate-200">
+                <h3 class="text-lg font-bold text-slate-800">編輯內置路線數據</h3>
+                <button id="close-editor" class="text-slate-400 hover:text-rose-500 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <textarea id="knowledge-editor" class="editor-area w-full flex-1 p-6 bg-slate-50 text-slate-700 resize-none outline-none focus:bg-white transition-colors" placeholder="請在此編輯路線資訊..."></textarea>
+            <div class="p-6 bg-white border-t border-slate-200 flex justify-end gap-3">
+                <button id="cancel-edit" class="px-6 py-3 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-colors">取消</button>
+                <button id="save-data" class="px-8 py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 shadow-lg transition-all active:scale-95">
+                    儲存變更
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 結果彈窗 -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xl z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+        <div class="bg-slate-50 w-full max-w-xl rounded-t-[3rem] sm:rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+            <div class="px-8 py-6 bg-white flex justify-between items-center border-b border-slate-100">
+                <h3 class="text-xl font-extrabold text-slate-800">規劃結果</h3>
+                <button id="close-modal" class="p-3 bg-slate-100 text-slate-400 rounded-2xl hover:bg-rose-50 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="ai-response-container" class="p-8 overflow-y-auto space-y-6 flex-1"></div>
+            <div class="p-8 bg-white border-t border-slate-100">
+                <button id="close-modal-btn" class="w-full py-4 bg-slate-900 text-white font-bold rounded-2xl">返回</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-3xl shadow-2xl text-sm font-bold hidden z-[100]"></div>
+
+    <script>
+        const apiKey = "AIzaSyD-0az2rdI06nlopVPploh_px7zLokxljU"; 
+        const MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent";
+
+        // --- 您要求的路線數據已寫在代碼中 ---
+        let customKnowledge = `
+路線 1
+起點：筷子基總站 步行3分鐘 到白朗古將軍馬路
+終點：關閘總站
+途經：巴波沙大馬路    
+
+路線 1A
+起點：筷子基總站
+終點：新口岸/科英布拉街
+途經:外港碼頭、金蓮花廣場
+
+路線 4
+起點：筷子基總站
+終點：新馬路 (循環線)
+途經：提督馬路、幸運閣、塔石、水坑尾、十六浦
+
+路線 32
+起點：筷子基總站
+終點：旅遊塔 (循環線)
+途經：高士德、亞馬喇前地、葡京酒店、澳門理工大學、橫琴口岸
+
+路線 33
+起點：筷子基總站
+終點：柯維納馬路 (循環線)
+途經：氹仔官也街、澳門運動場、花城、殷皇子馬路
+
+
+        `.trim();
+
+        let stationList = ["關閘總站", "巴波沙大馬路",
+                            "外港碼頭","金蓮花廣場","新口岸",
+                            "提督馬路","幸運閣","塔石","水坑尾","新馬路","十六浦",
+                            "高士德","亞馬喇前地", "旅遊塔","葡京酒店","澳門理工大學","橫琴口岸",
+                            "氹仔官也街","澳門運動場", "花城", "殷皇子馬路"];
+
+        const endSelect = document.getElementById('end-point');
+        const knowledgeEditor = document.getElementById('knowledge-editor');
+        const editorModal = document.getElementById('editor-modal');
+        const toast = document.getElementById('toast');
+
+        function showToast(msg, isError = false) {
+            toast.textContent = msg;
+            toast.className = `fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-3xl shadow-2xl text-sm font-bold z-[100] ${isError ? 'bg-rose-500' : 'bg-slate-800'} text-white`;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function updateUI() {
+            // 提取站點
+            const found = customKnowledge.match(/[\u4e00-\u9fa5]{2,10}(站|前地|馬路|口岸|碼頭|機場|樞紐|街)/g);
+            if (found) {
+                const combined = [...new Set([...stationList, ...found])].filter(s => s !== "筷子基總站");
+                endSelect.innerHTML = '<option value="" disabled selected>請選擇目的地...</option>' + 
+                    combined.sort().map(s => `<option value="${s}">${s}</option>`).join('');
+            }
+        }
+
+        // 初始化
+        knowledgeEditor.value = customKnowledge;
+        updateUI();
+
+        document.getElementById('db-editor-trigger').onclick = () => editorModal.classList.remove('hidden');
+        document.getElementById('close-editor').onclick = () => editorModal.classList.add('hidden');
+        document.getElementById('cancel-edit').onclick = () => editorModal.classList.add('hidden');
+        
+        document.getElementById('save-data').onclick = () => {
+            customKnowledge = knowledgeEditor.value;
+            updateUI();
+            editorModal.classList.add('hidden');
+            showToast("數據庫已手動更新");
+        };
+
+        const submitBtn = document.getElementById('submit-btn');
+        submitBtn.onclick = async () => {
+            const dest = endSelect.value;
+            if(!dest) return showToast("請選擇目的地", true);
+
+            document.getElementById('loading-ui').classList.remove('hidden');
+            document.getElementById('btn-text').classList.add('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                const prompt = `我現在在 筷子基總站，想去 ${dest}。請根據以下數據規劃：\n${customKnowledge}`;
+                const response = await fetch(`${MODEL_URL}?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: "你是一個澳門巴士專家。請以 JSON 格式回傳規劃建議。包含 options 陣列 (tag, route, boarding, dropoff, reason)。" }] },
+                        generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+                    })
+                });
+                const result = await response.json();
+                const data = JSON.parse(result.candidates[0].content.parts[0].text);
+                
+                const container = document.getElementById('ai-response-container');
+                container.innerHTML = data.options.map(opt => `
+                    <div class="route-card p-6">
+                        <div class="flex justify-between mb-4">
+                            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">${opt.tag}</span>
+                            <span class="text-xl font-black text-blue-700">${opt.route}</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-700 mb-1">上車：${opt.boarding}</p>
+                        <p class="text-sm font-bold text-slate-700 mb-4">下車：${opt.dropoff}</p>
+                        <p class="text-xs text-slate-400 border-t pt-3">${opt.reason}</p>
+                    </div>
+                `).join('');
+                
+                document.getElementById('modal-overlay').classList.remove('hidden');
+            } catch (err) {
+                showToast("搜尋失敗，請檢查 API Key", true);
+            } finally {
+                document.getElementById('loading-ui').classList.add('hidden');
+                document.getElementById('btn-text').classList.remove('hidden');
+                submitBtn.disabled = false;
+            }
+        };
+
+        document.getElementById('close-modal').onclick = 
+        document.getElementById('close-modal-btn').onclick = () => document.getElementById('modal-overlay').classList.add('hidden');
+    </script>
+</body>
+</html>
